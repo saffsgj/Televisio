@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>مشغل احترافي</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- مكتبة hls.js -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <!-- مكتبة أيقونات -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: sans-serif;
+      color: #fff;
+    }
+    .player {
+      position: relative;
+      width: 90%;
+      max-width: 900px;
+      background: #000;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 0 30px rgba(0,0,0,0.7);
+    }
+    video {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .controls {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      gap: 10px;
+    }
+    .controls button, .controls select, .controls input[type=range] {
+      background: none;
+      border: none;
+      color: #00e0ff;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    .controls button svg {
+      width: 22px;
+      height: 22px;
+      stroke: #00e0ff;
+    }
+    .controls select {
+      background: #111;
+      border: 1px solid #00e0ff;
+      border-radius: 6px;
+      padding: 2px 6px;
+      color: #00e0ff;
+    }
+    .progress {
+      flex: 1;
+      margin: 0 10px;
+    }
+    .progress input {
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="player">
+    <video id="video" playsinline></video>
+    <div class="controls">
+      <button id="playPause"><i data-lucide="play"></i></button>
+      <button id="rewind"><i data-lucide="rotate-ccw"></i></button>
+      <button id="forward"><i data-lucide="rotate-cw"></i></button>
+
+      <div class="progress"><input type="range" id="progress" min="0" value="0"></div>
+
+      <input type="range" id="volume" min="0" max="1" step="0.1" value="1">
+
+      <select id="quality"></select>
+
+      <button id="pip"><i data-lucide="monitor"></i></button>
+      <button id="screenshot"><i data-lucide="camera"></i></button>
+      <button id="fullscreen"><i data-lucide="maximize"></i></button>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons(); // تفعيل الأيقونات
+
+    const video = document.getElementById("video");
+    const playPause = document.getElementById("playPause");
+    const rewind = document.getElementById("rewind");
+    const forward = document.getElementById("forward");
+    const progress = document.getElementById("progress");
+    const volume = document.getElementById("volume");
+    const fullscreen = document.getElementById("fullscreen");
+    const pip = document.getElementById("pip");
+    const screenshot = document.getElementById("screenshot");
+    const qualitySelect = document.getElementById("quality");
+
+    const src = "http://stream.mytvplus.net:7004/sport/ch3/adaptive.m3u8";
+
+    if (Hls.isSupported()) {
+      const hls = new Hls();
+      hls.loadSource(src);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, (event, data) => {
+        qualitySelect.innerHTML = "";
+        data.levels.forEach((level, i) => {
+          const opt = document.createElement("option");
+          opt.value = i;
+          opt.textContent = level.height + "p";
+          qualitySelect.appendChild(opt);
+        });
+        qualitySelect.addEventListener("change", () => {
+          hls.currentLevel = parseInt(qualitySelect.value);
+        });
+      });
+    } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = src;
+    }
+
+    playPause.addEventListener("click", () => {
+      if (video.paused) {
+        video.play();
+        playPause.innerHTML = '<i data-lucide="pause"></i>';
+      } else {
+        video.pause();
+        playPause.innerHTML = '<i data-lucide="play"></i>';
+      }
+      lucide.createIcons();
+    });
+
+    rewind.addEventListener("click", () => video.currentTime -= 10);
+    forward.addEventListener("click", () => video.currentTime += 10);
+
+    video.addEventListener("timeupdate", () => {
+      progress.max = video.duration;
+      progress.value = video.currentTime;
+    });
+
+    progress.addEventListener("input", () => video.currentTime = progress.value);
+
+    volume.addEventListener("input", () => video.volume = volume.value);
+
+    fullscreen.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        video.parentElement.requestFullscreen();
+      } else {
+        document.exitFullscreen();
+      }
+    });
+
+    pip.addEventListener("click", async () => {
+      if (document.pictureInPictureElement) {
+        document.exitPictureInPicture();
+      } else {
+        await video.requestPictureInPicture();
+      }
+    });
+
+    screenshot.addEventListener("click", () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = "screenshot.png";
+      link.click();
+    });
+  </script>
+</body>
+</html>
